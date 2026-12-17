@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
 /**
  * Route-level error boundary for /dashboard.
@@ -18,14 +18,28 @@ export default function DashboardError({
   error: Error & { digest?: string }
   unstable_retry: () => void
 }) {
+  const headingRef = useRef<HTMLHeadingElement>(null)
+
   useEffect(() => {
     console.error('[dashboard] render failed:', error)
   }, [error])
 
+  useEffect(() => {
+    headingRef.current?.focus()
+  }, [])
+
   return (
     <div className="min-h-screen bg-[var(--bg-base)] px-4 py-16">
-      <div className="mx-auto max-w-md rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-6 py-8 text-center">
-        <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+      <div
+        role="alert"
+        aria-live="assertive"
+        className="mx-auto max-w-md rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] px-6 py-8 text-center"
+      >
+        <h2
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-lg font-semibold text-[var(--text-primary)] focus:outline-none"
+        >
           Could not load the dashboard
         </h2>
         <p className="mt-2 text-sm text-[var(--text-secondary)]">

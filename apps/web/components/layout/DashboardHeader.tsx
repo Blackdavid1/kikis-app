@@ -19,6 +19,7 @@ export function DashboardHeader() {
   const network = resolveNetwork(searchParams.get('network'))
 
   function handleNetworkChange(next: Network) {
+    if (next === network) return
     const params = new URLSearchParams(searchParams.toString())
     params.set('network', next)
     router.push(`${pathname}?${params.toString()}`)
@@ -65,7 +66,7 @@ export function DashboardHeader() {
             </div>
 
             <a
-              href={explorerHome()}
+              href={explorerHome(network)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors"
