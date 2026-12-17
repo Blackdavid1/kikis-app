@@ -1,20 +1,34 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { SupabaseSeenTxStore } from '../SupabaseSeenTxStore.js'
+import { SupabaseSeenTxStore, type SettlementRow } from '../SupabaseSeenTxStore.js'
 import { InMemorySeenTxStore } from '../../provider/SeenTxStore.js'
 
 interface MockOptions {
   queryError?: string | (() => string | null)
   upsertError?: string | (() => string | null)
-  data?: {
-    tx_hash: string | null
-    headers: Record<string, string> | null
-    created_at?: string
-  } | null | (() => { tx_hash: string | null; headers: Record<string, string> | null; created_at?: string } | null)
+  data?: SettlementRow | null | (() => SettlementRow | null)
   rpcData?: number | null | (() => number | null)
   rpcError?: string | (() => string | null)
 }
+
+// Compile-time guard: a row shape with a misspelled selected field must not be
+// assignable to SettlementRow. If SettlementRow ever loosens (e.g. back to any),
+// this assertion fails to type-check.
+type AssertFalse<T extends false> = T
+type _MisspelledFieldRejected = AssertFalse<
+  { tx_hahs: string | null; headers: Record<string, string> | null; created_at: string } extends SettlementRow
+    ? true
+    : false
+>
+type _MissingCreatedAtRejected = AssertFalse<
+  { tx_hash: string | null; headers: Record<string, string> | null } extends SettlementRow ? true : false
+>
+type _ValidRowAccepted = AssertFalse<
+  { tx_hash: string | null; headers: Record<string, string> | null; created_at: string } extends SettlementRow
+    ? false
+    : true
+>
 
 function mockSupabase(opts: MockOptions) {
   const upserts: unknown[] = []
@@ -70,15 +84,12 @@ describe('SupabaseSeenTxStore', () => {
 
   it('returns a SettlementRecord with createdAt mapped from created_at', async () => {
     const createdAt = '2026-09-01T12:00:00.000Z'
-    const store = new SupabaseSeenTxStore(
-      mockSupabase({
-        data: {
-          tx_hash: 'tx_abc123',
-          headers: { 'X-Payment-Response': 'encoded-response' },
-          created_at: createdAt,
-        },
-      }).client,
-    )
+    const row: SettlementRow = {
+      tx_hash: 'tx_abc123',
+      headers: { 'X-Payment-Response': 'encoded-response' },
+      created_at: createdAt,
+    }
+    const store = new SupabaseSeenTxStore(mockSupabase({ data: row }).client)
     const result = await store.get('key1')
     assert.deepEqual(result, {
       txHash: 'tx_abc123',
@@ -88,11 +99,12 @@ describe('SupabaseSeenTxStore', () => {
   })
 
   it('returns txHash as null when the row has no tx_hash', async () => {
-    const store = new SupabaseSeenTxStore(
-      mockSupabase({
-        data: { tx_hash: null, headers: null, created_at: '2026-09-01T12:00:00.000Z' },
-      }).client,
-    )
+    const row: SettlementRow = {
+      tx_hash: null,
+      headers: null,
+      created_at: '2026-09-01T12:00:00.000Z',
+    }
+    const store = new SupabaseSeenTxStore(mockSupabase({ data: row }).client)
     const result = await store.get('key1')
     assert.deepEqual(result, {
       txHash: null,
@@ -165,7 +177,11 @@ describe('SupabaseSeenTxStore', () => {
           attempts++
           return attempts === 1 ? 'connection reset by peer' : null
         },
-        data: () => ({ tx_hash: 'tx_retry_ok', headers: null, created_at: '2026-09-01T12:00:00.000Z' }),
+        data: (): SettlementRow => ({
+          tx_hash: 'tx_retry_ok',
+          headers: null,
+          created_at: '2026-09-01T12:00:00.000Z',
+        }),
       }).client,
       {
         retryPolicy: { maxAttempts: 2, baseDelayMs: 5, maxDelayMs: 20 },

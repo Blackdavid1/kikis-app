@@ -19,6 +19,13 @@ const DEFAULT_STORE_RETRY_POLICY: RetryPolicy = {
   maxDelayMs: 200,
 }
 
+/** Row shape returned by the `settlements` projection in {@link SupabaseSeenTxStore.get}. */
+export interface SettlementRow {
+  tx_hash: string | null
+  headers: Record<string, string> | null
+  created_at: string
+}
+
 /**
  * Settlement idempotency backed by Postgres via Supabase.
  *
@@ -86,7 +93,7 @@ export class SupabaseSeenTxStore implements SeenTxStore {
       return data
     }
 
-    let data: any
+    let data: SettlementRow | null
     try {
       data = await withRetry(fetchRecord, this.retryPolicy)
     } catch (err) {
@@ -106,11 +113,11 @@ export class SupabaseSeenTxStore implements SeenTxStore {
 
     if (!data) return undefined
 
-    const headers = data.headers as Record<string, string> | null
+    const headers = data.headers
     return {
-      txHash: (data.tx_hash as string | null) ?? null,
+      txHash: data.tx_hash ?? null,
       ...(headers ? { headers } : {}),
-      createdAt: Date.parse(data.created_at as string),
+      createdAt: Date.parse(data.created_at),
     }
   }
 
