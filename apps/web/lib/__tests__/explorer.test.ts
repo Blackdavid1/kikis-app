@@ -78,6 +78,15 @@ describe('explorerUrl', () => {
   })
 
   it('falls back to the configured network for unknown values', () => {
+    vi.stubEnv('NEXT_PUBLIC_STELLAR_NETWORK', 'mainnet')
+    expect(explorerUrl('futurenet', 'account', 'GABC')).toBe(
+      'https://stellar.expert/explorer/public/account/GABC',
+    )
+    expect(explorerUrl('', 'tx', 'abc')).toBe(
+      'https://stellar.expert/explorer/public/tx/abc',
+    )
+
+    vi.stubEnv('NEXT_PUBLIC_STELLAR_NETWORK', 'testnet')
     expect(explorerUrl('futurenet', 'account', 'GABC')).toBe(
       'https://stellar.expert/explorer/testnet/account/GABC',
     )
