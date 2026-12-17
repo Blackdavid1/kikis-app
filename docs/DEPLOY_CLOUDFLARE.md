@@ -26,7 +26,7 @@ cp apps/provider-b/.dev.vars.example apps/provider-b/.dev.vars
   - `STELLAR_PAYEE_ADDRESS`: Corresponding public key.
   - `CHANNEL_CONTRACT_ID`: Deployed state channel contract ID.
   - `COMMITMENT_PUBLIC_KEY`: Commitment signer public key (*required; the `ChannelSession` Durable Object throws without it*).
-  - `USDC_ASSET_CONTRACT`: Address of the USDC asset contract on the target network. (*Note: Not in `.dev.vars.example`; add this before bulk upload.*)
+  - `USDC_ASSET_CONTRACT`: Address of the USDC asset contract on the target network. Already present in `.dev.vars.example`; fill it in for mainnet (`STELLAR_NETWORK=mainnet`), where the provider refuses to serve without it. On testnet it may be left unset, falling back to the testnet USDC SAC.
   - `SUPABASE_URL` *(optional)*: Database URL if using the registry.
   - `SUPABASE_SERVICE_KEY` *(optional)*: Service key for Supabase registry access.
 

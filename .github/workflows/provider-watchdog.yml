@@ -69,10 +69,19 @@ jobs:
               record "$name manifest is unsigned (no signature field) — a signed manifest is what makes the provider usable"
             fi
 
-            local response status www
+            local response status www final_headers
             response="$(curl -sS --max-time 20 -D - -o /dev/null "$base$paid_path" || true)"
-            status="$(printf '%s' "$response" | head -n 1 | awk '{print $2}')"
-            www="$(printf '%s' "$response" | tr -d '\r' | grep -i '^www-authenticate:' | head -n 1 || true)"
+            # curl may emit multiple header blocks (e.g. an interim 103 followed by
+            # the real response). Split on blank lines and inspect only the final
+            # block so an interim status cannot mask the real one.
+            final_headers="$(printf '%s' "$response" | tr -d '\r' | awk '
+              BEGIN { block = "" }
+              /^$/ { if (block != "") { last = block; block = "" } ; next }
+              { block = block $0 "\n" }
+              END { if (block != "") last = block; printf "%s", last }
+            ')"
+            status="$(printf '%s' "$final_headers" | head -n 1 | awk '{print $2}')"
+            www="$(printf '%s' "$final_headers" | grep -i '^www-authenticate:' | head -n 1 || true)"
             if [ "$status" != "402" ]; then
               record "$name unpaid $paid_path returned HTTP ${status:-none}, expected 402 (payment enforcement broken open or shut)"
             elif ! printf '%s' "$www" | grep -qi '^www-authenticate:[[:space:]]*payment'; then
