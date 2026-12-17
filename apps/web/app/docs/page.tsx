@@ -59,6 +59,27 @@ export default function DocsPage() {
           </Link>
         </div>
 
+        {/* Compact narrow-screen table of contents */}
+        <details className="mb-8 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)] lg:hidden">
+          <summary className="cursor-pointer select-none rounded-lg px-4 py-3 text-sm font-medium text-[var(--text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">
+            On this page
+          </summary>
+          <nav aria-label="Documentation sections" className="border-t border-[var(--border-default)] px-2 py-2">
+            <ul className="space-y-1">
+              {NAV.map((item) => (
+                <li key={item.id}>
+                  <a
+                    href={`#${item.id}`}
+                    className="block rounded-md px-3 py-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] transition-colors"
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </details>
+
         <div className="lg:grid lg:grid-cols-[220px_1fr] lg:gap-12">
           {/* Sidebar nav */}
           <nav className="hidden lg:block sticky top-24 self-start">
