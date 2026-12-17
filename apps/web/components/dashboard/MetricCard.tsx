@@ -36,7 +36,7 @@ export function MetricCard({ label, value, sublabel, icon, live, stale }: Metric
           )}
           {live && !stale && (
             <span
-              className="h-2 w-2 rounded-full bg-[var(--status-success)] animate-pulse"
+              className="h-2 w-2 rounded-full bg-[var(--status-success)] animate-pulse motion-reduce:animate-none"
               aria-hidden="true"
             />
           )}
