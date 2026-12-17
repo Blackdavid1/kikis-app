@@ -8,6 +8,19 @@ import { AddressDisplay } from '@/components/shared/AddressDisplay'
 
 const PAGE_SIZE = 50
 
+function formatCumulativeAmount(value: string): string {
+  const raw = (value ?? '').trim()
+  if (!raw) return '0.0000000'
+
+  const negative = raw.startsWith('-')
+  const unsigned = negative || raw.startsWith('+') ? raw.slice(1) : raw
+  const [intPartRaw = '', fracPartRaw = ''] = unsigned.split('.')
+  const intPart = intPartRaw.replace(/^0+(?=\d)/, '') || '0'
+  const fracPart = fracPartRaw.padEnd(7, '0').slice(0, 7)
+
+  return `${negative ? '-' : ''}${intPart}.${fracPart}`
+}
+
 interface SessionTableProps {
   initialSessions?: Session[]
   pageSize?: number
@@ -113,7 +126,12 @@ export function SessionTable({ initialSessions = [], pageSize = PAGE_SIZE, loadM
           <p className="mt-1 text-xs text-[var(--status-pending)]">Failed to refresh — showing cached data</p>
         )}
       </div>
-      <div className="flex-1 overflow-x-auto">
+      <div
+        className="flex-1 overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        tabIndex={0}
+        role="region"
+        aria-label="Sessions table"
+      >
         <table className="w-full text-left text-sm border-collapse">
           <thead>
             <tr className="border-b border-[var(--border-default)] text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
@@ -149,7 +167,7 @@ export function SessionTable({ initialSessions = [], pageSize = PAGE_SIZE, loadM
                 </td>
                 <td className="px-4 py-3 text-right">
                   <span className={`number-lg font-mono text-[var(--text-primary)] ${session.status === 'open' ? 'text-[var(--status-success)]' : ''}`}>
-                    {Number(session.cumulative_amount).toFixed(7)}
+                    {formatCumulativeAmount(session.cumulative_amount)}
                   </span>
                 </td>
                 <td className="px-4 py-3">
