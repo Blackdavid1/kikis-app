@@ -137,7 +137,6 @@ function buildExpressShims(
   rawReq: IncomingMessage,
   rawRes: ServerResponse,
   fastifyRequest: FastifyRequest,
-  fastifyReply: FastifyReply,
 ): { req: Request; res: Response } {
   // --- Request shim ---
   const req = rawReq as unknown as Request
@@ -264,7 +263,6 @@ function runExpressHandler(
     fastifyRequest.raw,
     rawRes,
     fastifyRequest,
-    fastifyReply,
   )
   return new Promise<void>((resolve, reject) => {
     let settled = false

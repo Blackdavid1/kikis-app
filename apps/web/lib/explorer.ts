@@ -17,8 +17,9 @@ export function configuredNetwork(): 'mainnet' | 'testnet' {
 
 /**
  * Resolve a raw network value to the network part of the explorer path.
- * Any unknown value (undefined, '' , 'mainnet', 'futurenet', ...) falls back
- * to the configured network; 'mainnet' maps to stellar.expert's "public".
+ * Explicit 'mainnet' maps to stellar.expert's "public" path and explicit
+ * 'testnet' maps to "testnet"; any other/unknown value (undefined, '',
+ * 'futurenet', ...) falls back to the configured deployment network.
  */
 function resolveNetwork(network?: string): 'mainnet' | 'testnet' {
   if (network === 'mainnet') return 'mainnet'

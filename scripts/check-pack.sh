@@ -11,6 +11,8 @@ packages=(
 
 allowed_exact=("package.json" "README.md" "LICENSE")
 
+failed=0
+
 for pkg_dir in "${packages[@]}"; do
   full_path="$root/$pkg_dir"
   echo "Checking packed files for $pkg_dir..."
@@ -42,6 +44,7 @@ for pkg_dir in "${packages[@]}"; do
   # Run npm pack --dry-run --json and parse files without jq
   file_list=$(npm pack --dry-run --json "$full_path" | node -p "JSON.parse(require('fs').readFileSync(0))[0].files.map(f=>f.path).join('\n')")
   
+  rejected=()
   while IFS= read -r file; do
     [[ -z "$file" ]] && continue
     
@@ -60,12 +63,23 @@ for pkg_dir in "${packages[@]}"; do
     done
     
     if [[ $is_allowed -eq 0 ]]; then
-      echo "ERROR: Disallowed file in $pkg_dir package: $file" >&2
-      exit 1
+      rejected+=("$file")
     fi
   done <<< "$file_list"
   
-  echo "  $pkg_dir pack hygiene: OK"
+  if [[ ${#rejected[@]} -gt 0 ]]; then
+    for file in "${rejected[@]}"; do
+      echo "ERROR: Disallowed file in $pkg_dir package: $file" >&2
+    done
+    failed=1
+  else
+    echo "  $pkg_dir pack hygiene: OK"
+  fi
 done
+
+if [[ $failed -ne 0 ]]; then
+  echo "ERROR: Package hygiene checks failed." >&2
+  exit 1
+fi
 
 echo "All packages passed package hygiene checks."
