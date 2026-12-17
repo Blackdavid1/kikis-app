@@ -61,7 +61,7 @@ export function buildManifest({
       },
     },
     endpoints: { stream: { method: 'GET', path: '/stream/orderbook' } },
-    tags: ['stream', 'stellar', 'dex', 'orderbook', 'usdc', 'websocket'],
+    tags: ['stream', 'stellar', 'dex', 'orderbook', 'usdc'],
     regions: ['FRA', 'SIN'],
     latency_hints: { FRA: 11, SIN: 19 },
     categories: ['data/stream/crypto'],

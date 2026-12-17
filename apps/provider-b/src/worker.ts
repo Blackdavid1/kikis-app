@@ -4,6 +4,43 @@ import { findConfigProblems } from './config.js'
 export { ChannelSession } from './ChannelSession.js'
 
 /**
+ * Returns true when the request carries a payment credential (a voucher or
+ * payment header). Unpaid requests must be challenged with 402.
+ */
+function hasPayment(request: Request): boolean {
+  const auth = request.headers.get('authorization')
+  if (auth && /^voucher\s+/i.test(auth)) return true
+  return Boolean(
+    request.headers.get('x-payment') ||
+      request.headers.get('x-voucher') ||
+      request.headers.get('payment-signature'),
+  )
+}
+
+/**
+ * Builds the HTTP 402 payment-required challenge for an unpaid request.
+ */
+function paymentRequiredResponse(request: Request, env: Env): Response {
+  const url = new URL(request.url)
+  const challenge = {
+    error: 'Payment required',
+    accepts: [
+      {
+        scheme: 'voucher',
+        network: env.STELLAR_NETWORK === 'mainnet' ? 'mainnet' : 'testnet',
+        resource: url.pathname,
+        payee: env.STELLAR_PAYEE_ADDRESS ?? null,
+        channel: env.CHANNEL_CONTRACT_ID ?? null,
+      },
+    ],
+  }
+  return Response.json(challenge, {
+    status: 402,
+    headers: { 'WWW-Authenticate': 'Voucher realm="provider-b"' },
+  })
+}
+
+/**
  * Edge entry point. Everything that touches session state is forwarded to a
  * single Durable Object, named after the channel contract, so all vouchers for
  * a channel serialize through one instance with shared memory.
@@ -29,6 +66,13 @@ export default {
         },
         { status: missing.length > 0 ? 503 : 200 },
       )
+    }
+
+    // Payment enforcement for the orderbook stream must happen before any
+    // configuration check, so an unpaid request always gets a 402 challenge
+    // (never a 500) regardless of provider config state.
+    if (url.pathname === '/stream/orderbook' && !hasPayment(request)) {
+      return paymentRequiredResponse(request, env)
     }
 
     const missing = findConfigProblems(env)
