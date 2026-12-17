@@ -18,7 +18,8 @@ const USDC_SCALE = 10n ** BigInt(USDC_DECIMALS)
  * this integer domain is exact.
  *
  * Throws RangeError on malformed input, negatives, precision finer than
- * {@link USDC_DECIMALS} decimals, or values too large to represent exactly.
+ * {@link USDC_DECIMALS} decimals, or values too large to represent exactly
+ * (above `Number.MAX_SAFE_INTEGER` stroops).
  */
 export function usdcToStroops(amount: string): bigint {
   const match = /^(\d+)(?:\.(\d+))?$/.exec(amount.trim())
@@ -44,9 +45,16 @@ export function usdcToStroops(amount: string): bigint {
  * Inverse of {@link usdcToStroops}: format exact stroops (10^-7 USDC) as a
  * canonical decimal USDC string, with no trailing zeros.
  *
- * `stroopsToUsdc(usdcToStroops(x)) === x` holds for canonical inputs (the form
- * this function outputs). Used to report the amount actually signed by a
- * payment client, which may be less than the manifest price.
+ * Supported round-trip domain: nonnegative bigint units up to
+ * `Number.MAX_SAFE_INTEGER` (inclusive) round-trip through
+ * {@link usdcToStroops}, i.e. `stroopsToUsdc(usdcToStroops(x)) === x` holds for
+ * canonical inputs (the form this function outputs) in that range.
+ *
+ * Larger nonnegative units are still formatted successfully, but the resulting
+ * decimal string is rejected by {@link usdcToStroops} with a RangeError, so
+ * those outputs are format-only and not part of the round-trip domain. Used to
+ * report the amount actually signed by a payment client, which may be less
+ * than the manifest price.
  *
  * Throws RangeError on negative units (there is no such thing as a negative
  * transfer amount).
