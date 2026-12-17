@@ -24,6 +24,8 @@ interface VoucherChartProps {
   network: Network
 }
 
+const VOUCHER_SAMPLE_LIMIT = 500
+
 function formatBucketLabel(iso: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
@@ -66,7 +68,7 @@ export function VoucherChart({ network }: VoucherChartProps) {
         // are never mixed into the same chart. (#112)
         .eq('network', network)
         .order('updated_at', { ascending: false })
-        .limit(500)
+        .limit(VOUCHER_SAMPLE_LIMIT)
 
       if (cancelled) return
 
@@ -122,8 +124,12 @@ export function VoucherChart({ network }: VoucherChartProps) {
   }
 
   return (
-    <div className="h-64 w-full">
-      <ResponsiveContainer width="100%" height="100%">
+    <div className="w-full">
+      <p className="mb-2 text-xs text-[var(--text-muted)]">
+        Latest {VOUCHER_SAMPLE_LIMIT} sessions
+      </p>
+      <div className="h-64 w-full">
+        <ResponsiveContainer width="100%" height="100%">
         <LineChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
           <XAxis
@@ -159,7 +165,27 @@ export function VoucherChart({ network }: VoucherChartProps) {
             dot={false}
           />
         </LineChart>
-      </ResponsiveContainer>
+        </ResponsiveContainer>
+      </div>
+      <table className="sr-only">
+        <caption>
+          Cumulative vouchers by time bucket (latest {VOUCHER_SAMPLE_LIMIT} sessions)
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Time bucket</th>
+            <th scope="col">Cumulative vouchers</th>
+          </tr>
+        </thead>
+        <tbody>
+          {points.map((point) => (
+            <tr key={point.minute}>
+              <th scope="row">{point.fullTime}</th>
+              <td>{point.vouchers}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
