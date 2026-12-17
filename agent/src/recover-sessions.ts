@@ -16,12 +16,46 @@
  */
 
 import { createClient } from '@supabase/supabase-js'
+import { StrKey } from '@stellar/stellar-sdk'
 import { reconcileAbandonedSessions } from '@kikis-app/kikis-app/provider'
 
 const SUPABASE_URL = process.env['SUPABASE_URL'] ?? ''
 const SUPABASE_SERVICE_KEY = process.env['SUPABASE_SERVICE_KEY'] ?? ''
-const STELLAR_NETWORK = (process.env['STELLAR_NETWORK'] ?? 'testnet') as 'testnet' | 'mainnet'
 const STELLAR_PAYEE_SECRET = process.env['STELLAR_PAYEE_SECRET'] ?? ''
+
+/** Supported Stellar networks for session recovery. */
+export type RecoveryNetwork = 'testnet' | 'mainnet'
+
+const SUPPORTED_NETWORKS: readonly RecoveryNetwork[] = ['testnet', 'mainnet']
+
+/**
+ * Validate and normalize the configured Stellar network. Defaults to
+ * 'testnet' when unset; any other value is rejected with a clear error.
+ */
+export function resolveNetwork(raw: string | undefined): RecoveryNetwork {
+  const value = raw === undefined || raw === '' ? 'testnet' : raw
+  if (!SUPPORTED_NETWORKS.includes(value as RecoveryNetwork)) {
+    throw new Error(
+      `Invalid STELLAR_NETWORK "${value}". Expected one of: ${SUPPORTED_NETWORKS.join(', ')}.`,
+    )
+  }
+  return value as RecoveryNetwork
+}
+
+/**
+ * Validate a Stellar secret key using full StrKey (Ed25519 secret seed)
+ * validation rather than a prefix check.
+ */
+export function isValidStellarSecretKey(secret: string): boolean {
+  if (!secret || !secret.startsWith('S')) {
+    return false
+  }
+  try {
+    return StrKey.isValidEd25519SecretSeed(secret)
+  } catch {
+    return false
+  }
+}
 
 /**
  * Minimal shape of an active MPP session handle that can be settled on shutdown.
@@ -143,7 +177,18 @@ async function main(): Promise<void> {
     process.exit(1)
   }
 
-  if (!STELLAR_PAYEE_SECRET || !STELLAR_PAYEE_SECRET.startsWith('S')) {
+  let stellarNetwork: RecoveryNetwork
+  try {
+    stellarNetwork = resolveNetwork(process.env['STELLAR_NETWORK'])
+  } catch (err) {
+    console.error(
+      `FATAL: ${err instanceof Error ? err.message : String(err)}\n` +
+      'Set STELLAR_NETWORK to "testnet" or "mainnet".',
+    )
+    process.exit(1)
+  }
+
+  if (!isValidStellarSecretKey(STELLAR_PAYEE_SECRET)) {
     console.error(
       'FATAL: STELLAR_PAYEE_SECRET is required and must be a valid Stellar secret key (S...).',
     )
@@ -153,14 +198,14 @@ async function main(): Promise<void> {
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY)
 
   console.log('[SessionRecovery] KikisApp Session Recovery Tool')
-  console.log(`[SessionRecovery] Network: ${STELLAR_NETWORK}`)
+  console.log(`[SessionRecovery] Network: ${stellarNetwork}`)
   console.log(`[SessionRecovery] Supabase: ${SUPABASE_URL}`)
   console.log()
 
   try {
     const stats = await reconcileAbandonedSessions({
       supabase,
-      network: STELLAR_NETWORK,
+      network: stellarNetwork,
       payeeSecretKey: STELLAR_PAYEE_SECRET,
       onRecovered: async (channelId: string, txHash: string, totalPaid: string) => {
         console.log(`[SessionRecovery] Recovered: ${channelId}`)

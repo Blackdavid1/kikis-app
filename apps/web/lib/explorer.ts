@@ -45,7 +45,7 @@ export function explorerHome(network?: string): string {
 
 /** Full explorer URL for a tx/account/contract, e.g. .../public/tx/abc. */
 export function explorerUrl(network: string | undefined, kind: ExplorerKind, id: string): string {
-  return `${explorerHome(network)}/${kind}/${id}`
+  return `${explorerHome(network)}/${kind}/${encodeURIComponent(id)}`
 }
 
 /** Human label for a network, resolved the same way as explorerHome. */
