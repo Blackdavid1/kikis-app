@@ -40,12 +40,15 @@ export function AddressDisplay({
 }: AddressDisplayProps) {
   const [copyStatus, setCopyStatus] = useState<CopyStatus>('idle')
 
-  const baseAddress = address.includes(':') ? address.split(':')[0]! : address
+  const hasSuffix = address.includes(':')
+  const baseAddress = hasSuffix ? address.split(':')[0]! : address
   const explorerType: ExplorerKind = baseAddress.startsWith('C') ? 'contract' : 'account'
 
   const displayAddress = showFull ? baseAddress : truncateAddress(baseAddress)
   const accessibleName = accessibleLabel ?? label ?? 'address'
-  const copyLabel = `Copy ${accessibleName} ${displayAddress}`
+  const copyLabel = hasSuffix
+    ? `Copy ${accessibleName} base address ${displayAddress}`
+    : `Copy ${accessibleName} ${displayAddress}`
   const linkLabel = `View ${accessibleName} ${displayAddress} on Stellar Expert (opens in new tab)`
 
   async function handleCopy() {
