@@ -23,7 +23,14 @@ export interface RegisterProviderOptions {
  * Throws `KikisAppSignatureError` if the manifest is unsigned or invalid,
  * and `Error` if the database upsert fails.
  */
+export async function registerProvider(options: RegisterProviderOptions): Promise<void>
 export async function registerProvider(
+  supabase: SupabaseClient,
+  manifest: KikisAppManifest & { signature?: string },
+  baseUrl: string,
+  verified?: boolean,
+): Promise<void>
+async function registerProvider(
   optionsOrSupabase: RegisterProviderOptions | SupabaseClient,
   manifestArg?: KikisAppManifest & { signature?: string },
   baseUrlArg?: string,

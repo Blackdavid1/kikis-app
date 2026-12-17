@@ -78,7 +78,7 @@ accordingly.
 
 ### Prerequisites
 
-- Rust toolchain with `wasm32-unknown-unknown` target
+- Rust toolchain with `wasm32v1-none` target (`rustup target add wasm32v1-none`)
 - Stellar CLI (`stellar`)
 - Soroban SDK
 
