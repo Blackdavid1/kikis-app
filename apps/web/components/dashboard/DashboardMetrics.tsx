@@ -5,6 +5,7 @@ import { getSupabaseBrowserClient, isSupabaseConfigured } from '@/lib/supabase'
 import { toDashboardMetrics, type DashboardStatsRow } from '@/lib/dashboardMetrics'
 import { MetricCard } from '@/components/dashboard/MetricCard'
 import { RelativeTime } from '@/components/shared/RelativeTime'
+import { TxHashLink } from '@/components/shared/TxHashLink'
 
 interface DashboardMetricsProps {
   initialStats: DashboardStatsRow | null
@@ -21,12 +22,25 @@ interface DashboardMetricsProps {
 export function DashboardMetrics({ initialStats }: DashboardMetricsProps) {
   const [stats, setStats] = useState<DashboardStatsRow | null>(initialStats)
   const [realtimeConnected, setRealtimeConnected] = useState(false)
+  const [isStale, setIsStale] = useState(false)
 
   const refreshStats = useCallback(async () => {
     const supabase = getSupabaseBrowserClient()
     if (!supabase) return
-    const { data } = await supabase.from('public_dashboard_stats').select('*').maybeSingle()
-    if (data) setStats(data as DashboardStatsRow)
+    const { data, error } = await supabase
+      .from('public_dashboard_stats')
+      .select('*')
+      .maybeSingle()
+    if (error) {
+      // Keep the last known values on screen, but mark them as stale so
+      // operators know the numbers may no longer reflect reality.
+      setIsStale(true)
+      return
+    }
+    if (data) {
+      setStats(data as DashboardStatsRow)
+      setIsStale(false)
+    }
   }, [])
 
   useEffect(() => {
@@ -98,34 +112,53 @@ export function DashboardMetrics({ initialStats }: DashboardMetricsProps) {
 
   const metrics = toDashboardMetrics(stats)
   const lastSettlement = metrics.lastSettlement
+  const settlementNetwork = stats?.network ?? undefined
 
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {isStale && (
+        <div
+          role="status"
+          className="col-span-2 lg:col-span-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
+        >
+          Metrics may be stale — the latest refresh failed. Retrying automatically.
+        </div>
+      )}
       <MetricCard
         label="Active Sessions"
         value={metrics.activeSessions}
         sublabel="open channels"
         live
+        stale={isStale}
       />
       <MetricCard
         label="Vouchers Accumulated"
         value={metrics.totalVouchers.toLocaleString('en-US')}
         sublabel="across open sessions"
         live
+        stale={isStale}
       />
       <MetricCard
         label="Total Settled (USDC)"
         value={`$${metrics.totalSettled}`}
         sublabel="closed sessions"
+        stale={isStale}
       />
       {lastSettlement ? (
         <MetricCard
           label="Last Settlement"
           value={<RelativeTime date={lastSettlement.updated_at} />}
-          sublabel={`${lastSettlement.settlement_tx_hash.slice(0, 8)}...`}
+          sublabel={
+            <TxHashLink
+              hash={lastSettlement.settlement_tx_hash}
+              network={settlementNetwork}
+              aria-label={`View settlement transaction ${lastSettlement.settlement_tx_hash}`}
+            />
+          }
+          stale={isStale}
         />
       ) : (
-        <MetricCard label="Last Settlement" value="—" />
+        <MetricCard label="Last Settlement" value="—" stale={isStale} />
       )}
     </div>
   )
