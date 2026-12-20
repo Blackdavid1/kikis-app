@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import worker, { clearOrderBookCache, getOrderBook, type Env } from '../worker.js'
+import worker, {
+  clearOrderBookCache,
+  getOrderBook,
+  resetRegistrationThrottle,
+  type Env,
+} from '../worker.js'
 import { TESTNET_USDC_CONTRACT } from '../manifest.js'
 
 const mockCtx = {
@@ -208,9 +213,48 @@ describe('provider-a orderbook cache & 429 resilience', () => {
     t.mock.method(globalThis, 'fetch', async () => horizonResponse())
 
     await getOrderBook('testnet', 1)
+
     now = start + 31_000
     horizonResponse = () => new Response('rate limited', { status: 429 })
 
     await assert.rejects(() => getOrderBook('testnet', 1), /Horizon responded 429/)
+  })
+})
+
+describe('provider-a manifest registration throttle', () => {
+  it('coalesces repeated app creations within the registration window into one registry write', async (t) => {
+    resetRegistrationThrottle()
+
+    let registryWrites = 0
+    const supabase = {
+      from() {
+        return {
+          upsert() {
+            registryWrites++
+            return Promise.resolve({ error: null })
+          },
+        }
+      },
+    }
+
+    const env: Env = { ...mockEnv, SUPABASE: supabase }
+
+    const requests = Array.from({ length: 5 }, (_, i) =>
+      new Request('http://localhost/apps', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: `app-${i}` }),
+      }),
+    )
+
+    const responses = await Promise.all(requests.map((req) => worker.fetch(req, env, mockCtx)))
+    for (const res of responses) {
+      assert.equal(res.status, 201)
+    }
+
+    // Allow any in-flight registration promise to settle.
+    await new Promise((resolve) => setTimeout(resolve, 10))
+
+    assert.equal(registryWrites, 1, 'repeated app creations within the window must share one registry write')
   })
 })
