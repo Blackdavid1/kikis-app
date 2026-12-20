@@ -80,6 +80,7 @@ interface OrderBookCacheEntry {
 
 const ORDERBOOK_TTL_MS = 2_000
 const ORDERBOOK_STALE_MS = 30_000
+const DEFAULT_ORDERBOOK_LIMIT = 20
 
 const orderBookCache = new Map<string, OrderBookCacheEntry>()
 const orderBookInFlight = new Map<string, Promise<OrderBookSnapshot>>()
@@ -89,18 +90,23 @@ export function clearOrderBookCache(): void {
   orderBookInFlight.clear()
 }
 
-function horizonOrderBookUrl(network: 'testnet' | 'mainnet', pairId: number): string {
+function orderBookCacheKey(network: 'testnet' | 'mainnet', pairId: number, limit: number): string {
+  return `${network}:${pairId}:${limit}`
+}
+
+function horizonOrderBookUrl(network: 'testnet' | 'mainnet', pairId: number, limit: number): string {
   const base = network === 'mainnet'
     ? 'https://horizon.stellar.org'
     : 'https://horizon-testnet.stellar.org'
-  return `${base}/order_book?selling_asset_type=native&buying_asset_type=credit_alphanum4&buying_asset_code=USDC&buying_asset_issuer=${TESTNET_USDC_CONTRACT}&limit=20&pair_id=${pairId}`
+  return `${base}/order_book?selling_asset_type=native&buying_asset_type=credit_alphanum4&buying_asset_code=USDC&buying_asset_issuer=${TESTNET_USDC_CONTRACT}&limit=${limit}&pair_id=${pairId}`
 }
 
 export async function getOrderBook(
   network: 'testnet' | 'mainnet',
   pairId: number,
+  limit: number = DEFAULT_ORDERBOOK_LIMIT,
 ): Promise<{ data: OrderBookSnapshot; stale: boolean }> {
-  const key = `${network}:${pairId}`
+  const key = orderBookCacheKey(network, pairId, limit)
   const now = Date.now()
   const cached = orderBookCache.get(key)
 
@@ -111,7 +117,7 @@ export async function getOrderBook(
   let inFlight = orderBookInFlight.get(key)
   if (!inFlight) {
     inFlight = (async () => {
-      const res = await fetch(horizonOrderBookUrl(network, pairId))
+      const res = await fetch(horizonOrderBookUrl(network, pairId, limit))
       if (!res.ok) {
         throw new Error(`Horizon responded ${res.status}`)
       }
